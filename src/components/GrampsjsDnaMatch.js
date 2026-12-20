@@ -10,7 +10,12 @@ import {personName} from '../personName.js'
 import './GrampsjsObjectLink.js'
 import './GrampsjsDownloadButton.js'
 import {renderPrivacyIcon, rowPrivacy} from '../objectRender.js'
-import {matchAssociation} from '../dnaMatch.js'
+import {
+  matchAssociation,
+  matchLargestCm,
+  matchNumSegments,
+  matchSharedCm,
+} from '../dnaMatch.js'
 import {
   conflictWarning,
   groupLabel,
@@ -165,28 +170,24 @@ export class GrampsjsDnaMatch extends GrampsjsAppStateMixin(LitElement) {
           <div>
             <dt>${this._('Shared DNA')}</dt>
             <dd>
-              ${this._formatCm(
-                this.data.segments.reduce((sum, seg) => sum + seg.cM, 0)
-              )}
+              ${this._formatCm(matchSharedCm(this.data))}
               cM${this._renderSharedPercent()}
             </dd>
           </div>
           <div>
             <dt>${this._('Shared Segments')}</dt>
-            <dd>${this._formatNumber(this.data.segments.length)}</dd>
+            <dd>${this._formatNumber(matchNumSegments(this.data))}</dd>
           </div>
           <div>
             <dt>${this._('Largest Segment')}</dt>
-            <dd>
-              ${this._formatCm(
-                this.data.segments.reduce(
-                  (max, seg) => Math.max(max, seg.cM),
-                  0
-                )
-              )}
-              cM
-            </dd>
+            <dd>${this._formatCm(matchLargestCm(this.data))} cM</dd>
           </div>
+          ${this.data.cluster
+            ? html`<div>
+                <dt>${this._('Cluster')}</dt>
+                <dd>${this.data.cluster}</dd>
+              </div>`
+            : ''}
           <div>
             <dt>${this._('Relationship')}</dt>
             <dd>${this.data.relation || this._('Unknown')}</dd>
@@ -226,22 +227,23 @@ export class GrampsjsDnaMatch extends GrampsjsAppStateMixin(LitElement) {
             </div>
           `
         : ''}
-
-      <div class="container">
-        <div class="section-heading">
-          <h4>${this._('Raw match data')}</h4>
-          <grampsjs-download-button
-            filename="${this._segmentsFilename()}"
-            mimeType="text/csv"
-            .content=${() => segmentsCsv(this.data.segments ?? [])}
-            .appState="${this.appState}"
-          ></grampsjs-download-button>
-        </div>
-        <grampsjs-dna-match-table
-          .appState="${this.appState}"
-          .segments="${this.data.segments}"
-        ></grampsjs-dna-match-table>
-      </div>
+      ${this.data.segments?.length || !this.data.summary_note_handle
+        ? html`<div class="container">
+            <div class="section-heading">
+              <h4>${this._('Raw match data')}</h4>
+              <grampsjs-download-button
+                filename="${this._segmentsFilename()}"
+                mimeType="text/csv"
+                .content=${() => segmentsCsv(this.data.segments ?? [])}
+                .appState="${this.appState}"
+              ></grampsjs-download-button>
+            </div>
+            <grampsjs-dna-match-table
+              .appState="${this.appState}"
+              .segments="${this.data.segments}"
+            ></grampsjs-dna-match-table>
+          </div>`
+        : ''}
     `
   }
 

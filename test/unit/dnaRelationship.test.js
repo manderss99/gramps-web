@@ -268,8 +268,15 @@ describe('GrampsjsDnaMatches relationship column', () => {
     ).toBe('cousin')
   })
 
-  it('has no extra column', () => {
-    expect(element()._columns).toHaveLength(5)
+  it('has the expected columns', () => {
+    expect(element()._columns.map(column => column.name)).toEqual([
+      'Name',
+      'Relationship',
+      'Shared DNA',
+      'Shared Segments',
+      'Largest Segment',
+      'Cluster',
+    ])
   })
 
   it('sorts by the displayed text', () => {

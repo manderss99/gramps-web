@@ -2,7 +2,11 @@ import {html, css, LitElement} from 'lit'
 import {GrampsjsEditMatchMixin} from '../mixins/GrampsjsEditMatchMixin.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {sharedStyles} from '../SharedStyles.js'
-import {matchAssociation, matchSegmentNoteHandles} from '../dnaMatch.js'
+import {
+  matchAssociation,
+  matchSegmentNoteHandles,
+  summaryNoteText,
+} from '../dnaMatch.js'
 import './GrampsjsFormPrivate.js'
 
 import {fireEvent, toWritableObject} from '../util.js'
@@ -40,6 +44,23 @@ export class GrampsjsFormEditMatch extends GrampsjsEditMatchMixin(
         md-outlined-text-field {
           width: 100%;
         }
+
+        .summary-fields {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 16px;
+        }
+
+        .summary-fields md-outlined-text-field {
+          flex: 1 1 140px;
+          width: auto;
+        }
+
+        p.hint {
+          font-size: 14px;
+          color: var(--grampsjs-body-font-color-60);
+          margin-top: 0;
+        }
       `,
     ]
   }
@@ -57,7 +78,7 @@ export class GrampsjsFormEditMatch extends GrampsjsEditMatchMixin(
   render() {
     return html`
       <div @formdata:changed="${this._handleFormData}">
-        ${this.renderEditor()}
+        ${this.renderEditor()} ${this.renderSummaryEditor()}
         <p>
           <grampsjs-form-private
             id="private"
@@ -152,17 +173,83 @@ export class GrampsjsFormEditMatch extends GrampsjsEditMatchMixin(
       }
     }
 
-    if (association !== null && !!association.private !== isPrivate) {
+    // The figures of a company that publishes no segment data live in a
+    // note of their own on the association, so that they neither disturb
+    // the segment data nor are lost with it.
+    const summaryText = summaryNoteText(match.summary_raw ?? '', this.summary)
+    let newSummaryHandle = ''
+    if (match.summary_note_handle) {
+      if (summaryText !== (match.summary_raw ?? '')) {
+        const note = await this._fetchWritable(
+          `/api/notes/${match.summary_note_handle}`
+        )
+        if (note === null) return changed
+        const saved = await this._put(
+          `/api/notes/${match.summary_note_handle}`,
+          {
+            ...note,
+            text: {_class: 'StyledText', string: summaryText, tags: []},
+          }
+        )
+        if (!saved) return changed
+        changed = true
+      }
+    } else if (summaryText !== '') {
+      newSummaryHandle = await this._createNote(summaryText, isPrivate)
+      if (!newSummaryHandle) return changed
+      changed = true
+    }
+
+    const associationPrivacyChanged =
+      association !== null && !!association.private !== isPrivate
+    if (
+      association !== null &&
+      (associationPrivacyChanged || newSummaryHandle)
+    ) {
       const index = match.person_ref_idx
       const saved = await this._put(`/api/people/${this.personHandle}`, {
         ...person,
         person_ref_list: person.person_ref_list.map((ref, i) =>
-          i === index ? {...ref, private: isPrivate} : ref
+          i === index
+            ? {
+                ...ref,
+                ...(associationPrivacyChanged && {private: isPrivate}),
+                ...(newSummaryHandle && {
+                  note_list: [...(ref.note_list ?? []), newSummaryHandle],
+                }),
+              }
+            : ref
         ),
       })
       changed = changed || saved
     }
     return changed
+  }
+
+  // Creates a note and returns its handle, or '' after reporting an error
+  async _createNote(text, isPrivate) {
+    const data = await this.appState.apiPost(
+      '/api/notes/',
+      {
+        _class: 'Note',
+        text: {_class: 'StyledText', string: text, tags: []},
+        private: isPrivate,
+      },
+      true,
+      false
+    )
+    if ('error' in data) {
+      fireEvent(this, 'grampsjs:error', {message: data.error})
+      return ''
+    }
+    const handle = data.data?.[0]?.new?.handle
+    if (handle === undefined) {
+      fireEvent(this, 'grampsjs:error', {
+        message: this._('Error creating note'),
+      })
+      return ''
+    }
+    return handle
   }
 
   // The object at `url` without its read-only parts, or null after reporting

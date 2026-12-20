@@ -14,6 +14,7 @@ import '../components/GrampsjsDownloadButton.js'
 import {GrampsjsViewDnaBase} from './GrampsjsViewDnaBase.js'
 
 import {fireEvent, toWritableObject} from '../util.js'
+import {summaryNoteText} from '../dnaMatch.js'
 import {personName} from '../personName.js'
 
 export class GrampsjsViewDnaMatches extends GrampsjsViewDnaBase {
@@ -332,19 +333,33 @@ export class GrampsjsViewDnaMatches extends GrampsjsViewDnaBase {
     const person = toWritableObject(personData.data)
     // the association and the note with its segments share the privacy
     const isPrivate = !!e.detail.data.private
-    const noteHandle = await this._createNote(
-      e.detail.data.raw_data[0],
-      isPrivate
-    )
-    // _createNote has already reported the error
-    if (!noteHandle) {
-      return
+    const noteList = []
+    // a match from a company that publishes segment data
+    if (e.detail.data.raw_data?.[0]) {
+      const noteHandle = await this._createNote(
+        e.detail.data.raw_data[0],
+        isPrivate
+      )
+      // _createNote has already reported the error
+      if (!noteHandle) {
+        return
+      }
+      noteList.push(noteHandle)
+    }
+    // the figures of a company that publishes none, in a note of their own
+    const summaryText = summaryNoteText('', e.detail.data.summary ?? {})
+    if (summaryText !== '') {
+      const summaryHandle = await this._createNote(summaryText, isPrivate)
+      if (!summaryHandle) {
+        return
+      }
+      noteList.push(summaryHandle)
     }
     const newPersonRef = {
       _class: 'PersonRef',
       ref: targetHandle,
       rel: 'DNA',
-      note_list: [noteHandle],
+      note_list: noteList,
       private: isPrivate,
     }
     const updatedPerson = {

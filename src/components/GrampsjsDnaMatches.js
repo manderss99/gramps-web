@@ -12,7 +12,12 @@ import {
   matchRelationshipEstimate,
   supportsRelationshipEstimate,
 } from '../dnaRelationship.js'
-import {matchAssociation} from '../dnaMatch.js'
+import {
+  matchAssociation,
+  matchLargestCm,
+  matchNumSegments,
+  matchSharedCm,
+} from '../dnaMatch.js'
 import {renderPrivacyIcon, rowPrivacy} from '../objectRender.js'
 
 // A relationship cell is either a plain string or an object with the
@@ -80,6 +85,7 @@ function columns(locale) {
         unit: 'cM',
         format: value => formatCm.format(value),
       },
+      {name: 'Cluster'},
     ])
   }
   return columnsByLocale.get(locale)
@@ -147,15 +153,10 @@ export class GrampsjsDnaMatches extends GrampsjsAppStateMixin(LitElement) {
         ),
       },
       this._relationshipCell(match),
-      match.segments.reduce(
-        (accumulator, currentValue) => accumulator + currentValue.cM,
-        0
-      ),
-      match.segments.length,
-      match.segments.reduce(
-        (accumulator, currentValue) => Math.max(accumulator, currentValue.cM),
-        0
-      ),
+      matchSharedCm(match),
+      matchNumSegments(match),
+      matchLargestCm(match),
+      match.cluster || '',
     ])
   }
 
@@ -232,6 +233,7 @@ export class GrampsjsDnaMatches extends GrampsjsAppStateMixin(LitElement) {
           10,
           5,
           10,
+          'A',
         ])}"
         .appState="${this.appState}"
       ></grampsjs-table>

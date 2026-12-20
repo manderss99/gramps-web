@@ -26,6 +26,23 @@ export class GrampsjsFormNewMatch extends GrampsjsEditMatchMixin(
           box-sizing: border-box;
           padding: 10px;
         }
+
+        .summary-fields {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 16px;
+        }
+
+        .summary-fields md-outlined-text-field {
+          flex: 1 1 140px;
+          width: auto;
+        }
+
+        p.hint {
+          font-size: 14px;
+          color: var(--grampsjs-body-font-color-60);
+          margin-top: 0;
+        }
       `,
     ]
   }
@@ -102,7 +119,8 @@ export class GrampsjsFormNewMatch extends GrampsjsEditMatchMixin(
         </div>
       </div>
 
-      ${this.renderEditor()} ${this.renderPrivate()} ${this.renderPreview()}
+      ${this.renderEditor()} ${this.renderSummaryEditor()}
+      ${this.renderPrivate()} ${this.renderPreview()}
     `
   }
 }
